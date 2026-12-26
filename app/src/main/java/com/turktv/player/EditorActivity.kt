@@ -61,7 +61,7 @@ class EditorActivity : Activity() {
         setContentView(root)
 
         val title = TextView(this)
-        title.text = "Düzenle · Bearbeiten"
+        title.text = "Düzenle"
         title.setTextColor(Color.WHITE)
         title.textSize = 20f
         title.setPadding(dp(16), dp(14), dp(16), dp(6))
@@ -69,7 +69,7 @@ class EditorActivity : Activity() {
 
         val tabs = LinearLayout(this)
         tabs.orientation = LinearLayout.HORIZONTAL
-        val names = arrayOf("Kanallar · Sender", "Filmler · Filme", "Diziler · Serien")
+        val names = arrayOf("Kanallar", "Filmler", "Diziler")
         for (i in 0..2) {
             val tv = TextView(this)
             tv.text = names[i]
@@ -99,15 +99,15 @@ class EditorActivity : Activity() {
         status.setTextColor(gray)
         status.textSize = 12f
         status.setPadding(dp(16), dp(4), dp(16), dp(4))
-        status.text = "Dokun: düzenle · Uzun bas: taşı veya sil\nTippen: bearbeiten · Lang drücken: verschieben oder löschen"
+        status.text = "Dokun: düzenle · Uzun bas: taşı veya sil"
         root.addView(status)
 
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
-        bar.addView(barButton("+ Ekle\nHinzufügen") { showItemDialog(-1) }, barParams())
-        bar.addView(barButton("Sekmeler\nTabs") { showTabsDialog() }, barParams())
-        bar.addView(barButton("Ayarlar\nEinstellungen") { showSettingsDialog() }, barParams())
-        bar.addView(barButton("Kaydet\nSpeichern") { save() }, barParams())
+        bar.addView(barButton("+ Ekle") { showItemDialog(-1) }, barParams())
+        bar.addView(barButton("Sekmeler") { showTabsDialog() }, barParams())
+        bar.addView(barButton("Ayarlar") { showSettingsDialog() }, barParams())
+        bar.addView(barButton("Kaydet") { save() }, barParams())
         root.addView(bar)
     }
 
@@ -194,24 +194,24 @@ class EditorActivity : Activity() {
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(20), dp(8), dp(20), dp(8))
 
-        val nameEt = addField(col, "Ad · Name", existing?.title ?: "", 1)
+        val nameEt = addField(col, "Ad", existing?.title ?: "", 1)
         val catEt = addField(
             col,
-            "Kategoriler · Kategorien (virgülle · mit Komma)",
+            "Kategoriler (virgülle)",
             existing?.categories?.joinToString(", ") ?: "",
             1
         )
         val srcEt = if (sec == 2) {
             addField(
                 col,
-                "Sezonlar ve bölümler · Staffeln und Folgen\n# 1. Sezon\n1. Bölüm | adres1 | adres2",
+                "Sezonlar ve bölümler\n# 1. Sezon\n1. Bölüm | adres1 | adres2",
                 Library.seasonsToText(existing?.seasons ?: mutableListOf()),
                 8
             )
         } else {
             addField(
                 col,
-                "Kaynaklar · Quellen (her satıra bir adres · pro Zeile eine Adresse)",
+                "Kaynaklar (her satıra bir adres)",
                 existing?.sources?.joinToString("\n") ?: "",
                 4
             )
@@ -220,24 +220,24 @@ class EditorActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(col)
         val b = builder()
-            .setTitle(if (existing == null) "Yeni · Neu" else "Düzenle · Bearbeiten")
+            .setTitle(if (existing == null) "Yeni" else "Düzenle")
             .setView(scroll)
-            .setPositiveButton("Kaydet · Speichern", null)
-            .setNegativeButton("İptal · Abbrechen", null)
+            .setPositiveButton("Kaydet", null)
+            .setNegativeButton("İptal", null)
         if (existing != null) {
-            b.setNeutralButton("Sil · Löschen") { _, _ -> confirmDelete(index) }
+            b.setNeutralButton("Sil") { _, _ -> confirmDelete(index) }
         }
         val dlg = b.create()
         dlg.show()
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val title = nameEt.text.toString().trim()
             if (title.isEmpty()) {
-                toast("Ad boş olamaz · Name fehlt")
+                toast("Ad boş olamaz")
                 return@setOnClickListener
             }
             val clash = lib.sections[sec].any { it.title == title && it !== existing }
             if (clash) {
-                toast("Bu ad zaten var · Name existiert schon")
+                toast("Bu ad zaten var")
                 return@setOnClickListener
             }
             val cats = catEt.text.toString().split(",")
@@ -248,14 +248,14 @@ class EditorActivity : Activity() {
             if (sec == 2) {
                 seasons = Library.textToSeasons(srcEt.text.toString())
                 if (seasons.isEmpty()) {
-                    toast("En az bir bölüm ve adres gerekli · Mindestens eine Folge mit Adresse")
+                    toast("En az bir bölüm ve adres gerekli")
                     return@setOnClickListener
                 }
             } else {
                 sources = srcEt.text.toString().lines()
                     .map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
                 if (sources.isEmpty()) {
-                    toast("En az bir kaynak adresi gerekli · Mindestens eine Adresse")
+                    toast("En az bir kaynak adresi gerekli")
                     return@setOnClickListener
                 }
             }
@@ -272,17 +272,17 @@ class EditorActivity : Activity() {
     private fun confirmDelete(index: Int) {
         val item = lib.sections[sec].getOrNull(index) ?: return
         builder()
-            .setMessage("\"" + item.title + "\" silinsin mi?\nLöschen?")
-            .setPositiveButton("Sil · Löschen") { _, _ ->
+            .setMessage("\"" + item.title + "\" silinsin mi?")
+            .setPositiveButton("Sil") { _, _ ->
                 lib.sections[sec].removeAt(index)
                 markDirty()
             }
-            .setNegativeButton("İptal · Abbrechen", null)
+            .setNegativeButton("İptal", null)
             .show()
     }
 
     private fun showItemMenu(index: Int) {
-        val labels = arrayOf("Yukarı taşı · Nach oben", "Aşağı taşı · Nach unten", "Sil · Löschen")
+        val labels = arrayOf("Yukarı taşı", "Aşağı taşı", "Sil")
         builder().setItems(labels) { _, which ->
             val list = lib.sections[sec]
             when (which) {
@@ -308,18 +308,18 @@ class EditorActivity : Activity() {
     private fun showTabsDialog() {
         val cats = lib.categories(sec)
         if (cats.isEmpty()) {
-            toast("Henüz kategori yok · Noch keine Kategorien")
+            toast("Henüz kategori yok")
             return
         }
         builder()
-            .setTitle("Sekme sırası · Tab-Reihenfolge")
+            .setTitle("Sekme sırası")
             .setItems(cats.toTypedArray()) { _, which -> showTabMove(cats, which) }
-            .setNegativeButton("Kapat · Schließen", null)
+            .setNegativeButton("Kapat", null)
             .show()
     }
 
     private fun showTabMove(cats: List<String>, which: Int) {
-        val labels = arrayOf("Sola taşı · Nach links", "Sağa taşı · Nach rechts")
+        val labels = arrayOf("Sola taşı", "Sağa taşı")
         builder().setTitle(cats[which]).setItems(labels) { _, w ->
             val list = cats.toMutableList()
             val j = which + (if (w == 0) -1 else 1)
@@ -341,26 +341,26 @@ class EditorActivity : Activity() {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(20), dp(8), dp(20), dp(8))
-        val idEt = addField(col, "Gist kimliği · Gist-ID", prefs.getString("gist_id", "") ?: "", 1)
+        val idEt = addField(col, "Gist kimliği", prefs.getString("gist_id", "") ?: "", 1)
         val tokenEt = addField(
             col,
-            "GitHub anahtarı (gist izinli) · GitHub-Token (Scope: gist)",
+            "GitHub anahtarı (gist izinli)",
             prefs.getString("gist_token", "") ?: "",
             1
         )
         tokenEt.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         val fileEt = addField(
             col,
-            "Dosya adı · Dateiname",
+            "Dosya adı",
             prefs.getString("gist_file", "list.json") ?: "list.json",
             1
         )
         val scroll = ScrollView(this)
         scroll.addView(col)
         builder()
-            .setTitle("Ayarlar · Einstellungen")
+            .setTitle("Ayarlar")
             .setView(scroll)
-            .setPositiveButton("Kaydet · Speichern") { _, _ ->
+            .setPositiveButton("Kaydet") { _, _ ->
                 var file = fileEt.text.toString().trim()
                 if (file.isEmpty()) file = "list.json"
                 prefs.edit()
@@ -369,7 +369,7 @@ class EditorActivity : Activity() {
                     .putString("gist_file", file)
                     .apply()
             }
-            .setNegativeButton("İptal · Abbrechen", null)
+            .setNegativeButton("İptal", null)
             .show()
     }
 
@@ -378,7 +378,7 @@ class EditorActivity : Activity() {
         val token = (prefs.getString("gist_token", "") ?: "").trim()
         val file = (prefs.getString("gist_file", "list.json") ?: "list.json").trim()
         if (gistId.isEmpty() || token.isEmpty()) {
-            toast("Önce Ayarlar'a Gist kimliği ve anahtarı girin\nErst Gist-ID und Token in den Einstellungen eintragen")
+            toast("Önce Ayarlar'a Gist kimliği ve anahtarı girin")
             showSettingsDialog()
             return
         }
@@ -389,16 +389,16 @@ class EditorActivity : Activity() {
             null
         }
         if (parsed == null || parsed.isEmpty()) {
-            toast("Liste boş ya da bozuk · Liste leer oder fehlerhaft")
+            toast("Liste boş ya da bozuk")
             return
         }
-        status.text = "Kaydediliyor… · Wird gespeichert…"
+        status.text = "Kaydediliyor…"
         Thread {
             var error: String? = null
             try {
                 Net.patchGist(gistId, token, file, json)
             } catch (e: Exception) {
-                error = e.message ?: "Hata · Fehler"
+                error = e.message ?: "Hata"
             }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
@@ -406,11 +406,11 @@ class EditorActivity : Activity() {
                     LibraryStore.replace(applicationContext, parsed, json)
                     LibraryStore.localEditAt = System.currentTimeMillis()
                     dirty = false
-                    status.text = "Kaydedildi · Gespeichert ✓"
-                    toast("Kaydedildi · Gespeichert")
+                    status.text = "Kaydedildi ✓"
+                    toast("Kaydedildi")
                 } else {
-                    status.text = "Kaydedilemedi · Nicht gespeichert: $error"
-                    toast("Kaydedilemedi · Nicht gespeichert\n$error")
+                    status.text = "Kaydedilemedi: $error"
+                    toast("Kaydedilemedi\n$error")
                 }
             }
         }.start()
@@ -423,9 +423,9 @@ class EditorActivity : Activity() {
             return
         }
         builder()
-            .setMessage("Kaydedilmemiş değişiklikler var. Yine de çıkılsın mı?\nUngespeicherte Änderungen. Trotzdem beenden?")
-            .setPositiveButton("Çık · Beenden") { _, _ -> finish() }
-            .setNegativeButton("Kal · Bleiben", null)
+            .setMessage("Kaydedilmemiş değişiklikler var. Yine de çıkılsın mı?")
+            .setPositiveButton("Çık") { _, _ -> finish() }
+            .setNegativeButton("Kal", null)
             .show()
     }
 }

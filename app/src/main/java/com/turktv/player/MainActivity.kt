@@ -38,6 +38,7 @@ import android.widget.TextView
 import androidx.core.content.FileProvider
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -104,6 +105,7 @@ class MainActivity : Activity() {
     private val subTabs = ArrayList<TextView>()
     private lateinit var crumb: TextView
     private lateinit var listView: ListView
+    private lateinit var emptyView: TextView
     private val rowAdapter = RowAdapter()
     private lateinit var confirmBox: LinearLayout
     private lateinit var confirmText: TextView
@@ -130,6 +132,13 @@ class MainActivity : Activity() {
     private var order: List<String> = emptyList()
     private var srcPos = 0
     private var failed = false
+    private var pendingUrl = ""
+    private var crashedLast = false
+    private val markStable = Runnable {
+        clearPending()
+        val c = cur
+        if (c != null && c.kind == 0) prefs.edit().putString("good_live", c.title).apply()
+    }
     private var resumePos = 0L
     private var statusShown = false
     private var numberBuffer = ""
@@ -168,6 +177,30 @@ class MainActivity : Activity() {
         if (p != null && p.playWhenReady) vodBar.visibility = View.GONE
     }
 
+    private fun guard() = getSharedPreferences("crash", MODE_PRIVATE)
+
+    private fun levelKey(url: String) = "lvl_" + currentVersionCode() + "_" + url
+
+    private fun clearPending() {
+        handler.removeCallbacks(markStable)
+        guard().edit().remove("pending").commit()
+    }
+
+    /** Uygulama bir yayını açarken kapandıysa: o yayını işaretle, açılışta tekrar başlatma. */
+    private fun checkLastCrash() {
+        val url = guard().getString("pending", null) ?: return
+        val level = guard().getInt(levelKey(url), 0) + 1
+        guard().edit().putInt(levelKey(url), level).remove("pending").commit()
+        crashedLast = true
+        if (Build.VERSION.SDK_INT >= 30 && guard().getString("last", null) == null) {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val info = am.getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()
+            if (info != null) {
+                guard().edit().putString("last", "kod ${info.reason} ${info.description ?: ""}").apply()
+            }
+        }
+    }
+
     private fun lib(): Library = LibraryStore.current
 
     // ---------------------------------------------------------------- yaşam döngüsü
@@ -186,6 +219,7 @@ class MainActivity : Activity() {
         isTv = um.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
             !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
 
+        checkLastCrash()
         buildUi()
         setupGestures()
         seenVersion = LibraryStore.version
@@ -203,7 +237,7 @@ class MainActivity : Activity() {
         val last = crash.getString("last", null)
         if (last != null) {
             crash.edit().remove("last").apply()
-            handler.postDelayed({ showMessage("Son hata: $last", 12000) }, 7000)
+            handler.postDelayed({ showMessage("Son hata: $last", 15000) }, 500)
         }
         val now = System.currentTimeMillis()
         if (seenVersion != LibraryStore.version) {
@@ -237,6 +271,7 @@ class MainActivity : Activity() {
         handler.removeCallbacks(commitNumber)
         numberBuffer = ""
         hideVodBarNow()
+        clearPending()
         releasePlayer()
         super.onStop()
     }
@@ -269,8 +304,13 @@ class MainActivity : Activity() {
             openPanel()
             return
         }
-        val last = prefs.getString(KEY_LIVE, null)
-        val item = ch.firstOrNull { it.title == last } ?: ch[0]
+        val last = prefs.getString(if (crashedLast) "good_live" else KEY_LIVE, null)
+        val found = ch.firstOrNull { it.title == last }
+        if (crashedLast && found == null) {
+            openPanel()
+            return
+        }
+        val item = found ?: ch[0]
         playLive(item)
         showMessage(getString(R.string.hint), 6000)
     }
@@ -383,7 +423,7 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            ).apply { setMargins(px(30f), px(4f), px(4f), 0) }
+            ).apply { setMargins(px(4f), px(4f), px(4f), 0) }
         )
 
         buildVodBar()
@@ -486,8 +526,7 @@ class MainActivity : Activity() {
         sectionRow.gravity = Gravity.CENTER_VERTICAL
         val names = intArrayOf(R.string.sec_channels, R.string.sec_movies, R.string.sec_series)
         for (i in 0..2) {
-            val tv = tabView(getString(names[i]).replace(" · ", "\n"), 3.4f)
-            tv.setSingleLine(false)
+            val tv = tabView(getString(names[i]), 3.4f)
             tv.setOnClickListener { setSection(i) }
             sectionTabs.add(tv)
             sectionRow.addView(tv, tabParams())
@@ -495,8 +534,6 @@ class MainActivity : Activity() {
         sectionRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         editBtn = tabView(getString(R.string.edit_btn), 3.2f)
         editBtn.setTextColor(GRAY)
-        editBtn.text = getString(R.string.edit_btn).replace(" · ", "\n")
-        editBtn.setSingleLine(false)
         editBtn.setOnClickListener { startActivity(Intent(this, EditorActivity::class.java)) }
         editBtn.visibility = if (isTv) View.GONE else View.VISIBLE
         sectionRow.addView(editBtn, tabParams())
@@ -559,6 +596,17 @@ class MainActivity : Activity() {
                 topMargin = px(1.5f)
             }
         )
+
+        emptyView = TextView(this)
+        emptyView.setTextColor(GRAY)
+        emptyView.setTextSize(TypedValue.COMPLEX_UNIT_PX, unit * 3.8f)
+        emptyView.setPadding(px(2.4f), px(3f), px(2.4f), 0)
+        emptyView.visibility = View.GONE
+        col.addView(
+            emptyView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
+        listView.emptyView = emptyView
 
         panel.addView(
             col,
@@ -770,6 +818,11 @@ class MainActivity : Activity() {
         }
         if (selPos >= rows.size) selPos = max(0, rows.size - 1)
         playingPos = computePlayingPos()
+        emptyView.text = when (secIdx) {
+            1 -> "Henüz film eklenmedi"
+            2 -> "Henüz dizi eklenmedi"
+            else -> "Liste boş"
+        }
         rowAdapter.notifyDataSetChanged()
     }
 
@@ -806,6 +859,7 @@ class MainActivity : Activity() {
         selPos = if (playingPos >= 0) playingPos else 0
         rowAdapter.notifyDataSetChanged()
         hideVodBarNow()
+        hideMessageNow()
         panel.visibility = View.VISIBLE
         val target = selPos
         listView.post { listView.setSelection(target) }
@@ -1030,7 +1084,10 @@ class MainActivity : Activity() {
 
     private fun createPlayer(): ExoPlayer {
         val factory = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
-        val p = ExoPlayer.Builder(this, factory).build()
+        val buffer = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15000, 30000, 2500, 5000)
+            .build()
+        val p = ExoPlayer.Builder(this, factory).setLoadControl(buffer).build()
         p.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -1046,6 +1103,8 @@ class MainActivity : Activity() {
                         spinner.visibility = View.GONE
                         handler.removeCallbacks(watchdog)
                         rememberWorkingSource()
+                        handler.removeCallbacks(markStable)
+                        handler.postDelayed(markStable, 15000)
                         if (statusShown) {
                             statusShown = false
                             hideMessageNow()
@@ -1111,9 +1170,23 @@ class MainActivity : Activity() {
     private fun startSource() {
         if (cur == null || order.isEmpty()) return
         try {
-            val p = player ?: createPlayer()
             val pair = splitHint(order[srcPos])
             val url = pair.first
+            clearPending()
+            val level = guard().getInt(levelKey(url), 0)
+            if (level >= 2) {
+                handler.post { onSourceFailed() }
+                return
+            }
+            guard().edit().putString("pending", url).commit()
+            pendingUrl = url
+            val p = player ?: createPlayer()
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .setMaxVideoSize(
+                    if (level == 0) Int.MAX_VALUE else 1280,
+                    if (level == 0) Int.MAX_VALUE else 720
+                )
+                .build()
             val hint = pair.second
             val b = MediaItem.Builder().setUri(url)
             if (hint == "hls" || (hint.isEmpty() && url.lowercase().contains(".m3u8"))) {
@@ -1134,6 +1207,7 @@ class MainActivity : Activity() {
 
     private fun onSourceFailed() {
         handler.removeCallbacks(watchdog)
+        clearPending()
         val c = cur ?: return
         spinner.visibility = View.GONE
         if (srcPos + 1 < order.size) {
@@ -1188,6 +1262,7 @@ class MainActivity : Activity() {
         handler.removeCallbacks(nextSource)
         handler.removeCallbacks(watchdog)
         hideVodBarNow()
+        clearPending()
         releasePlayer()
         cur = null
     }

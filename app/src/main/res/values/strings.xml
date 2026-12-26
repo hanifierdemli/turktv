@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Türk TV</string>
-    <string name="sec_channels">Kanallar · Sender</string>
-    <string name="sec_movies">Filmler · Filme</string>
-    <string name="sec_series">Diziler · Serien</string>
-    <string name="tab_all">Tümü · Alle</string>
-    <string name="edit_btn">✎ Düzenle · Bearbeiten</string>
-    <string name="menu_btn">☰ Liste · Liste</string>
-    <string name="hint">▲ ▼  Kanal · Sender      OK  Liste · Liste</string>
-    <string name="trying_source">Kaynak %1$d/%2$d deneniyor\nQuelle %1$d/%2$d wird versucht</string>
-    <string name="unavailable">Hiçbir kaynak açılmadı\nKeine Quelle verfügbar</string>
-    <string name="no_internet">İnternet bağlantısı yok\nKeine Internetverbindung</string>
-    <string name="no_such_channel">Böyle bir kanal yok\nKein solcher Sender</string>
-    <string name="empty_library">Liste boş\nListe ist leer</string>
-    <string name="exit_hint">Çıkmak için tekrar Geri tuşuna basın\nZum Beenden erneut Zurück drücken</string>
-    <string name="update_ask">Yeni sürüm var (v%1$d). Yüklensin mi?\nNeue Version verfügbar (v%1$d). Installieren?</string>
-    <string name="yes_btn">Evet · Ja</string>
-    <string name="no_btn">Hayır · Nein</string>
-    <string name="downloading">İndiriliyor %1$d%%\nWird heruntergeladen %1$d%%</string>
-    <string name="download_failed">İndirilemedi\nDownload fehlgeschlagen</string>
-    <string name="allow_install">Önce bu uygulamaya \"bilinmeyen kaynaklardan yükleme\" izni verin, sonra tekrar açın\nErst \"Unbekannte Quellen\" für diese App erlauben, dann neu öffnen</string>
-    <string name="paused">Duraklatıldı · Pausiert</string>
+    <string name="sec_channels">Kanallar</string>
+    <string name="sec_movies">Filmler</string>
+    <string name="sec_series">Diziler</string>
+    <string name="tab_all">Tümü</string>
+    <string name="edit_btn">✎ Düzenle</string>
+    <string name="menu_btn">☰ Liste</string>
+    <string name="hint">▲ ▼  Kanal      OK  Liste</string>
+    <string name="trying_source">Kaynak %1$d/%2$d deneniyor</string>
+    <string name="unavailable">Hiçbir kaynak açılmadı</string>
+    <string name="no_internet">İnternet bağlantısı yok</string>
+    <string name="no_such_channel">Böyle bir kanal yok</string>
+    <string name="empty_library">Liste boş</string>
+    <string name="exit_hint">Çıkmak için tekrar Geri tuşuna basın</string>
+    <string name="update_ask">Yeni sürüm var (v%1$d). Yüklensin mi?</string>
+    <string name="yes_btn">Evet</string>
+    <string name="no_btn">Hayır</string>
+    <string name="downloading">İndiriliyor %1$d%%</string>
+    <string name="download_failed">İndirilemedi</string>
+    <string name="allow_install">Önce bu uygulamaya \"bilinmeyen kaynaklardan yükleme\" izni verin, sonra tekrar açın</string>
+    <string name="paused">Duraklatıldı</string>
 </resources>
