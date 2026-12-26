@@ -74,7 +74,6 @@ class MainActivity : Activity() {
     private var unit = 10f
     private var screenW = 0
     private var screenH = 0
-    private var panelH = 0
     private var isTv = false
     private var started = false
     private var destroyed = false
@@ -130,6 +129,7 @@ class MainActivity : Activity() {
     private var cur: Playable? = null
     private var order: List<String> = emptyList()
     private var srcPos = 0
+    private var failed = false
     private var resumePos = 0L
     private var statusShown = false
     private var numberBuffer = ""
@@ -139,10 +139,17 @@ class MainActivity : Activity() {
     private val hideInfo = Runnable { infoView.visibility = View.GONE }
     private val hideMsg = Runnable { msgView.visibility = View.GONE }
     private val commitNumber = Runnable { commitNumberNow() }
-    private val nextSource = Runnable { if (cur != null && started) startSource() }
+    private val nextSource = Runnable {
+        if (cur != null && started) {
+            releasePlayer()
+            startSource()
+        }
+    }
     private val liveRetry = Runnable {
         if (cur != null && started) {
             srcPos = 0
+            failed = false
+            releasePlayer()
             startSource()
         }
     }
@@ -174,7 +181,6 @@ class MainActivity : Activity() {
         screenW = max(dm.widthPixels, dm.heightPixels)
         screenH = min(dm.widthPixels, dm.heightPixels)
         unit = screenH / 100f
-        panelH = (screenH * 0.5f).toInt()
 
         val um = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
         isTv = um.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -193,6 +199,12 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         started = true
+        val crash = getSharedPreferences("crash", MODE_PRIVATE)
+        val last = crash.getString("last", null)
+        if (last != null) {
+            crash.edit().remove("last").apply()
+            handler.postDelayed({ showMessage("Son hata: $last", 12000) }, 7000)
+        }
         val now = System.currentTimeMillis()
         if (seenVersion != LibraryStore.version) {
             seenVersion = LibraryStore.version
@@ -459,22 +471,23 @@ class MainActivity : Activity() {
     private fun buildPanel() {
         panel = FrameLayout(this)
         panel.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x00000000, 0xE6000000.toInt(), 0xF5000000.toInt())
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0xF5000000.toInt(), 0xEB000000.toInt(), 0xC0000000.toInt(), 0x00000000)
         )
         panel.isClickable = true
         panel.visibility = View.GONE
 
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(px(5f), (panelH * 0.16f).toInt(), px(2f), px(2f))
+        col.setPadding(px(4f), px(4f), px(1f), px(2f))
 
         sectionRow = LinearLayout(this)
         sectionRow.orientation = LinearLayout.HORIZONTAL
         sectionRow.gravity = Gravity.CENTER_VERTICAL
         val names = intArrayOf(R.string.sec_channels, R.string.sec_movies, R.string.sec_series)
         for (i in 0..2) {
-            val tv = tabView(getString(names[i]), 3.8f)
+            val tv = tabView(getString(names[i]).replace(" · ", "\n"), 3.4f)
+            tv.setSingleLine(false)
             tv.setOnClickListener { setSection(i) }
             sectionTabs.add(tv)
             sectionRow.addView(tv, tabParams())
@@ -482,6 +495,8 @@ class MainActivity : Activity() {
         sectionRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         editBtn = tabView(getString(R.string.edit_btn), 3.2f)
         editBtn.setTextColor(GRAY)
+        editBtn.text = getString(R.string.edit_btn).replace(" · ", "\n")
+        editBtn.setSingleLine(false)
         editBtn.setOnClickListener { startActivity(Intent(this, EditorActivity::class.java)) }
         editBtn.visibility = if (isTv) View.GONE else View.VISIBLE
         sectionRow.addView(editBtn, tabParams())
@@ -548,7 +563,7 @@ class MainActivity : Activity() {
         panel.addView(
             col,
             FrameLayout.LayoutParams(
-                (screenW * 0.62f).toInt(),
+                (screenW * 0.44f).toInt(),
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.START
             )
@@ -556,9 +571,9 @@ class MainActivity : Activity() {
         root.addView(
             panel,
             FrameLayout.LayoutParams(
+                (screenW * 0.56f).toInt(),
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                panelH,
-                Gravity.BOTTOM
+                Gravity.START
             )
         )
     }
@@ -774,7 +789,8 @@ class MainActivity : Activity() {
     private fun moveSel(d: Int) {
         selPos = (selPos + d).coerceIn(0, max(0, rows.size - 1))
         rowAdapter.notifyDataSetChanged()
-        listView.smoothScrollToPosition(selPos)
+        val rowH = listView.getChildAt(0)?.height ?: 0
+        listView.setSelectionFromTop(selPos, max(0, (listView.height - rowH) / 2))
     }
 
     private fun openPanel() {
@@ -814,7 +830,8 @@ class MainActivity : Activity() {
                     }
                     1 -> {
                         closePanel()
-                        play(moviePlayable(item), 0L)
+                        val next = moviePlayable(item)
+                        if (isAlreadyPlaying(next)) showVodBar() else play(next, 0L)
                     }
                     else -> openSeries(item)
                 }
@@ -832,7 +849,8 @@ class MainActivity : Activity() {
                 val season = s.seasons[drillSeason]
                 if (pos in season.episodes.indices) {
                     closePanel()
-                    play(episodePlayable(s, drillSeason, pos), 0L)
+                    val next = episodePlayable(s, drillSeason, pos)
+                    if (isAlreadyPlaying(next)) showVodBar() else play(next, 0L)
                 }
             }
         }
@@ -937,9 +955,15 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun isAlreadyPlaying(p: Playable): Boolean {
+        val c = cur ?: return false
+        return player != null && !failed && c.key == p.key && c.sources == p.sources
+    }
+
     private fun playLive(item: Item) {
         prefs.edit().putString(KEY_LIVE, item.title).apply()
-        play(livePlayable(item), 0L)
+        val next = livePlayable(item)
+        if (!isAlreadyPlaying(next)) play(next, 0L)
         val n = lib().sections[0].indexOf(item) + 1
         showInfoText("$n   ${item.title}", false)
     }
@@ -1064,6 +1088,7 @@ class MainActivity : Activity() {
 
     private fun play(p: Playable, resumeAt: Long) {
         cur = p
+        failed = false
         handler.removeCallbacks(nextSource)
         handler.removeCallbacks(liveRetry)
         handler.removeCallbacks(watchdog)
@@ -1085,22 +1110,26 @@ class MainActivity : Activity() {
 
     private fun startSource() {
         if (cur == null || order.isEmpty()) return
-        val p = player ?: createPlayer()
-        val pair = splitHint(order[srcPos])
-        val url = pair.first
-        val hint = pair.second
-        val b = MediaItem.Builder().setUri(url)
-        if (hint == "hls" || (hint.isEmpty() && url.lowercase().contains(".m3u8"))) {
-            b.setMimeType(MimeTypes.APPLICATION_M3U8)
+        try {
+            val p = player ?: createPlayer()
+            val pair = splitHint(order[srcPos])
+            val url = pair.first
+            val hint = pair.second
+            val b = MediaItem.Builder().setUri(url)
+            if (hint == "hls" || (hint.isEmpty() && url.lowercase().contains(".m3u8"))) {
+                b.setMimeType(MimeTypes.APPLICATION_M3U8)
+            }
+            val start = resumePos
+            resumePos = 0L
+            p.setMediaItem(b.build(), start)
+            p.prepare()
+            p.playWhenReady = true
+            spinner.visibility = View.VISIBLE
+            handler.removeCallbacks(watchdog)
+            handler.postDelayed(watchdog, 25000)
+        } catch (e: Exception) {
+            handler.post { onSourceFailed() }
         }
-        val start = resumePos
-        resumePos = 0L
-        p.setMediaItem(b.build(), start)
-        p.prepare()
-        p.playWhenReady = true
-        spinner.visibility = View.VISIBLE
-        handler.removeCallbacks(watchdog)
-        handler.postDelayed(watchdog, 25000)
     }
 
     private fun onSourceFailed() {
@@ -1114,6 +1143,8 @@ class MainActivity : Activity() {
             handler.removeCallbacks(nextSource)
             handler.postDelayed(nextSource, 400)
         } else {
+            failed = true
+            handler.post { if (failed) releasePlayer() }
             statusShown = true
             showMessage(getString(if (isOnline()) R.string.unavailable else R.string.no_internet))
             if (c.kind == 0) {
@@ -1442,7 +1473,7 @@ class MainActivity : Activity() {
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 if (confirmBox.visibility == View.VISIBLE) return false
                 if (panelVisible()) {
-                    if (e.y < screenH - panelH && cur != null) closePanel()
+                    if (e.x > panel.width && cur != null) closePanel()
                     return false
                 }
                 val c = cur
