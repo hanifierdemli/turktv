@@ -1190,7 +1190,6 @@ class MainActivity : Activity() {
         // Eski kanalın donmuş karesi YouTube görüntüsünü örtmesin.
         playerView.visibility = View.GONE
         w.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        w.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         root.addView(w, 1, matchParent())
         Thread {
             val id = try {

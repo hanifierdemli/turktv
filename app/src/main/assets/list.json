@@ -28,6 +28,8 @@
   {
    "name": "Star TV",
    "sources": [
+    "hls:https://dogus.daioncdn.net/startv/startv.m3u8?ce=3&app=1740db13-3ee9-4858-8d2c-b1a9cfaa3718",
+    "hls:http://dygvideo.dygdigital.com/live/hls/startv4puhu?m3u8",
     "https://dogus.daioncdn.net/startv/startv_720p.m3u8?app=a20ac41e-bdc3-4aa1-934d-26b484480ac9&ce=3&sid=8l4w3lst4co5"
    ]
   },
