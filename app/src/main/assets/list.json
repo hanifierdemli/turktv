@@ -156,6 +156,12 @@
    ]
   },
   {
+   "name": "Koza TV",
+   "sources": [
+    "youtube:UC4Ohyy56H4EZAy0Pagsv3iA|https://www.kozatv.com.tr/canli"
+   ]
+  },
+  {
    "name": "Halk TV",
    "sources": [
     "https://halktv-live.daioncdn.net/halktv/halktv.m3u8"

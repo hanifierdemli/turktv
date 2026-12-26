@@ -78,6 +78,14 @@ class Library {
     companion object {
         val SECTION_KEYS = arrayOf("channels", "movies", "series")
 
+        /** Silinmesi istenen kanallar: liste nereden gelirse gelsin gösterilmez. */
+        private val REMOVED = setOf(
+            "Kanal 7 Avrupa", "A News", "FB TV", "TJK TV 2", "Zarok TV", "Med Muzik",
+            "Al-Zahra TV Turkic", "Semerkand TV", "Lalegul TV", "4U TV", "Almahriah TV", "ARAS TV",
+            "Bir TV", "Edessa TV", "Guneydogu TV", "Mekameleen TV", "Meltem TV", "Moj TV",
+            "On4 TV", "Saban TV", "TV Den"
+        )
+
         fun fromJson(text: String): Library {
             val root = JSONObject(text)
             val lib = Library()
@@ -86,7 +94,7 @@ class Library {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
                     val item = parseItem(k, o)
-                    if (item != null) lib.sections[k].add(item)
+                    if (item != null && !(k == 0 && item.title in REMOVED)) lib.sections[k].add(item)
                 }
             }
             val tabs = root.optJSONObject("tabs")
@@ -253,6 +261,9 @@ object LibraryStore {
     fun loadInitial(ctx: Context) {
         var lib: Library? = null
         val cache = File(ctx.filesDir, CACHE)
+        // Uygulama güncellendiyse eski saklanan liste yeni listeyi ezmesin.
+        val updatedAt = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
+        if (cache.exists() && cache.lastModified() < updatedAt) cache.delete()
         if (cache.exists()) {
             try {
                 val raw = cache.readText(Charsets.UTF_8)

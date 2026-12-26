@@ -1021,7 +1021,7 @@ class MainActivity : Activity() {
 
     private fun isAlreadyPlaying(p: Playable): Boolean {
         val c = cur ?: return false
-        return player != null && !failed && c.key == p.key && c.sources == p.sources
+        return (player != null || web != null) && !failed && c.key == p.key && c.sources == p.sources
     }
 
     private fun playLive(item: Item) {
@@ -1157,7 +1157,62 @@ class MainActivity : Activity() {
         return p
     }
 
+    private var web: android.webkit.WebView? = null
+
+    private fun hideYoutube() {
+        val w = web ?: return
+        web = null
+        root.removeView(w)
+        w.destroy()
+    }
+
+    /** spec: "KanalKimligi|resmi canli yayin sayfasi". Guncel yayin kimligi sayfadan okunur. */
+    private fun showYoutube(spec: String) {
+        val channel = spec.substringBefore("|")
+        val page = spec.substringAfter("|", "")
+        val w = try {
+            android.webkit.WebView(this)
+        } catch (e: Exception) {
+            showMessage(getString(R.string.unavailable))
+            return
+        }
+        web = w
+        w.setBackgroundColor(0xFF000000.toInt())
+        w.isFocusable = false
+        w.isFocusableInTouchMode = false
+        w.settings.javaScriptEnabled = true
+        w.settings.domStorageEnabled = true
+        w.settings.mediaPlaybackRequiresUserGesture = false
+        w.webChromeClient = android.webkit.WebChromeClient()
+        w.webViewClient = android.webkit.WebViewClient()
+        w.setOnTouchListener { _, _ -> true }
+        root.addView(w, 1, matchParent())
+        Thread {
+            val id = try {
+                val c = java.net.URL(page).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 8000
+                c.readTimeout = 8000
+                val html = c.inputStream.bufferedReader().use { it.readText() }
+                Regex("youtube(?:-nocookie)?\\.com/embed/([A-Za-z0-9_-]{11})").find(html)?.groupValues?.get(1)
+            } catch (e: Exception) {
+                null
+            }
+            handler.post {
+                if (web === w) {
+                    val path = if (id != null) "$id?" else "live_stream?channel=$channel&"
+                    val src = "https://www.youtube.com/embed/${path}autoplay=1&controls=0&playsinline=1&rel=0"
+                    val html = "<body style='margin:0;background:#000'><iframe src='$src' " +
+                        "style='position:fixed;top:0;left:0;width:100%;height:100%;border:0' " +
+                        "allow='autoplay; encrypted-media' " +
+                        "referrerpolicy='strict-origin-when-cross-origin'></iframe></body>"
+                    w.loadDataWithBaseURL("https://www.kozatv.com.tr/", html, "text/html", "utf-8", null)
+                }
+            }
+        }.start()
+    }
+
     private fun releasePlayer() {
+        hideYoutube()
         playerView.player = null
         player?.release()
         player = null
@@ -1192,6 +1247,13 @@ class MainActivity : Activity() {
             val pair = splitHint(order[srcPos])
             val url = pair.first
             clearPending()
+            hideYoutube()
+            if (url.startsWith("youtube:")) {
+                releasePlayer()
+                handler.removeCallbacks(watchdog)
+                showYoutube(url.removePrefix("youtube:"))
+                return
+            }
             val level = guard().getInt(levelKey(url), 0)
             if (level >= 2) {
                 handler.post { onSourceFailed() }
