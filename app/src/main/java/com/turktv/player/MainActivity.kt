@@ -38,6 +38,9 @@ import android.widget.TextView
 import androidx.core.content.FileProvider
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -843,18 +846,25 @@ class MainActivity : Activity() {
         selPos = (selPos + d).coerceIn(0, max(0, rows.size - 1))
         rowAdapter.notifyDataSetChanged()
         val rowH = listView.getChildAt(0)?.height ?: 0
-        listView.setSelectionFromTop(selPos, max(0, (listView.height - rowH) / 2))
+        val first = listView.firstVisiblePosition
+        val view = listView.getChildAt(selPos - first)
+        if (view == null || view.top < 0 || view.bottom > listView.height) {
+            val top = if (d < 0) 0 else max(0, listView.height - rowH)
+            listView.setSelectionFromTop(selPos, top)
+        }
     }
 
     private fun openPanel() {
         val c = cur
         drill = 0
         drillSeries = null
-        if (c != null) secIdx = c.kind
+        secIdx = 0
         tabIdx = 0
         focusRow = 2
         buildSubTabs()
         applyDrillUi()
+        for (t in sectionTabs) t.visibility = View.GONE
+        tabScroll.visibility = View.GONE
         refreshList()
         selPos = if (playingPos >= 0) playingPos else 0
         rowAdapter.notifyDataSetChanged()
@@ -1087,7 +1097,16 @@ class MainActivity : Activity() {
         val buffer = DefaultLoadControl.Builder()
             .setBufferDurationsMs(15000, 30000, 2500, 5000)
             .build()
-        val p = ExoPlayer.Builder(this, factory).setLoadControl(buffer).build()
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(12000)
+            .setReadTimeoutMs(12000)
+        val media = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))
+        val p = ExoPlayer.Builder(this, factory)
+            .setMediaSourceFactory(media)
+            .setLoadControl(buffer)
+            .build()
         p.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -1404,37 +1423,25 @@ class MainActivity : Activity() {
     }
 
     private fun panelUp() {
-        if (drill > 0) {
-            if (selPos > 0) moveSel(-1)
-            return
-        }
-        when (focusRow) {
-            2 -> if (selPos > 0) moveSel(-1) else setFocusRow(1)
-            1 -> setFocusRow(0)
-        }
+        if (rows.isEmpty()) return
+        if (selPos > 0) moveSel(-1) else moveSel(rows.size - 1)
     }
 
     private fun panelDown() {
-        if (drill > 0) {
-            if (selPos < rows.size - 1) moveSel(1)
-            return
-        }
-        when (focusRow) {
-            0 -> setFocusRow(1)
-            1 -> if (rows.isNotEmpty()) setFocusRow(2)
-            2 -> if (selPos < rows.size - 1) moveSel(1)
-        }
+        if (rows.isEmpty()) return
+        if (selPos < rows.size - 1) moveSel(1) else moveSel(-(rows.size - 1))
     }
 
     private fun panelLeftRight(d: Int) {
-        if (drill > 0) return
-        if (focusRow == 0) {
-            val n = (secIdx + d).coerceIn(0, 2)
-            if (n != secIdx) setSection(n)
-        } else {
-            val n = (tabIdx + d).coerceIn(0, cats().size)
-            if (n != tabIdx) setTab(n)
-        }
+        if (rows.isEmpty()) return
+        val rowH = listView.getChildAt(0)?.height ?: return
+        val page = max(1, listView.height / rowH)
+        val current = selPos / page
+        val last = (rows.size - 1) / page
+        val next = (current + d + last + 1) % (last + 1)
+        selPos = next * page
+        rowAdapter.notifyDataSetChanged()
+        listView.setSelectionFromTop(selPos, 0)
     }
 
     private fun panelOk() {
