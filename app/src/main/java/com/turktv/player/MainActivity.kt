@@ -1164,6 +1164,7 @@ class MainActivity : Activity() {
         web = null
         root.removeView(w)
         w.destroy()
+        playerView.visibility = View.VISIBLE
     }
 
     /** spec: "KanalKimligi|resmi canli yayin sayfasi". Guncel yayin kimligi sayfadan okunur. */
@@ -1186,6 +1187,10 @@ class MainActivity : Activity() {
         w.webChromeClient = android.webkit.WebChromeClient()
         w.webViewClient = android.webkit.WebViewClient()
         w.setOnTouchListener { _, _ -> true }
+        // Eski kanalın donmuş karesi YouTube görüntüsünü örtmesin.
+        playerView.visibility = View.GONE
+        w.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        w.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         root.addView(w, 1, matchParent())
         Thread {
             val id = try {
